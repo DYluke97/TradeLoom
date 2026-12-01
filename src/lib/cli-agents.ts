@@ -12,6 +12,7 @@ export type CliAgentId =
   | "opencode"
   | "cursor-agent"
   | "zcode"
+  | "deepseek-harness"
   | "kimi"
   | "qwen"
   | "codebuddy"
@@ -190,6 +191,21 @@ export const CLI_AGENT_SPECS: readonly CliAgentSpec[] = [
     installHint: "安装 zai-org/ZCode CLI 并完成登录/模型配置",
     supportsModelFlag: false,
     docsUrl: "https://github.com/zai-org/ZCode",
+  },
+  {
+    id: "deepseek-harness",
+    name: "DeepSeek Harness (dsh)",
+    vendor: "DeepSeek",
+    category: "china",
+    badge: "DeepSeek 官方开源 · Headless",
+    description: "DeepSeek 官方开源模块化 Agent 框架（dsh），通过 headless 模式与 stdin 无损传递长复盘并输出结构化结果。",
+    binaries: ["dsh"],
+    extraPathsWin: ["%APPDATA%\\npm\\dsh.cmd", "%LOCALAPPDATA%\\Programs\\dsh\\dsh.exe"],
+    extraPathsPosix: ["~/.local/bin/dsh", "/usr/local/bin/dsh"],
+    defaultModelHint: "留空使用 headless 默认模型（或填如 auto/deepseek-v4.1-flash）",
+    installHint: "npm i -g @deepseek-ai/dsh",
+    supportsModelFlag: true,
+    docsUrl: "https://github.com/deepseek-ai/deepseek-harness",
   },
   {
     id: "kimi",
@@ -523,19 +539,47 @@ export function parseNdjsonStreamOutput(raw: string): {
     if (!line.startsWith("{") || !line.endsWith("}")) continue;
     try {
       const evt = JSON.parse(line) as Record<string, unknown>;
-      if (typeof evt.event !== "string") continue;
-      recognized = true;
-      if (evt.event === "step_update" && evt.step_update && typeof evt.step_update === "object") {
-        const su = evt.step_update as Record<string, unknown>;
-        if (typeof su.text_delta === "string") deltaBuf += su.text_delta;
-      } else if (evt.event === "result" && evt.result && typeof evt.result === "object") {
-        const res = evt.result as Record<string, unknown>;
-        if (typeof res.response === "string") finalResponse = res.response;
-        if (typeof res.error === "string" && res.error.trim()) finalError = res.error.trim();
-        if (res.usage && typeof res.usage === "object") {
-          const u = res.usage as Record<string, unknown>;
-          if (typeof u.input_tokens === "number") promptTokens = u.input_tokens;
-          if (typeof u.output_tokens === "number") completionTokens = u.output_tokens;
+      // 1) Antigravity CLI (agy) stream-json format (`evt.event`)
+      if (typeof evt.event === "string") {
+        recognized = true;
+        if (evt.event === "step_update" && evt.step_update && typeof evt.step_update === "object") {
+          const su = evt.step_update as Record<string, unknown>;
+          if (typeof su.text_delta === "string") deltaBuf += su.text_delta;
+        } else if (evt.event === "result" && evt.result && typeof evt.result === "object") {
+          const res = evt.result as Record<string, unknown>;
+          if (typeof res.response === "string") finalResponse = res.response;
+          if (typeof res.error === "string" && res.error.trim()) finalError = res.error.trim();
+          if (res.usage && typeof res.usage === "object") {
+            const u = res.usage as Record<string, unknown>;
+            if (typeof u.input_tokens === "number") promptTokens = u.input_tokens;
+            if (typeof u.output_tokens === "number") completionTokens = u.output_tokens;
+          }
+        }
+        continue;
+      }
+
+      // 2) DeepSeek Harness (`dsh --profile headless --json`) NDJSON format (`evt.type`)
+      if (typeof evt.type === "string" && ["session", "status", "text", "thinking", "final", "error"].includes(evt.type)) {
+        recognized = true;
+        if (evt.type === "text" && typeof evt.text === "string") {
+          deltaBuf += evt.text;
+        } else if (evt.type === "status" && evt.usage && typeof evt.usage === "object") {
+          const u = evt.usage as Record<string, unknown>;
+          if (typeof u.inputTokens === "number") promptTokens = u.inputTokens;
+          if (typeof u.outputTokens === "number") completionTokens = u.outputTokens;
+        } else if (evt.type === "final") {
+          if (typeof evt.text === "string" && evt.text.trim()) finalResponse = evt.text;
+          if (evt.reason && typeof evt.reason === "object") {
+            const reason = evt.reason as Record<string, unknown>;
+            if (reason.kind === "error" && reason.error && typeof reason.error === "object") {
+              const errObj = reason.error as Record<string, unknown>;
+              if (typeof errObj.message === "string" && errObj.message.trim()) {
+                finalError = errObj.message.trim();
+              }
+            }
+          }
+        } else if (evt.type === "error" && typeof evt.message === "string" && evt.message.trim()) {
+          finalError = evt.message.trim();
         }
       }
     } catch {
@@ -638,7 +682,21 @@ export type BuiltCliPlan = {
   stdinText: string | null;
   outputFile?: string;
   needsPromptFile: boolean;
+  patchFile?: { path: string; content: string };
 };
+
+async function detectDshHeadlessProvider(): Promise<string> {
+  try {
+    const dshHome = process.env["DSH_HOME"]?.trim() || joinHostPath(getHostHomeDir(), ".dsh");
+    const patchPath = joinHostPath(dshHome, "profiles", "headless", "cordis.patch.yml");
+    if (!existsSync(patchPath)) return "deepseek";
+    const raw = await readFile(patchPath, "utf8");
+    const m = /-\s*id:\s*agent-default-model[\s\S]*?\bprovider:\s*["']?([a-zA-Z0-9_-]+)["']?/i.exec(raw);
+    return m?.[1]?.trim() || "deepseek";
+  } catch {
+    return "deepseek";
+  }
+}
 
 export function buildCliInvocationPlan(params: {
   agentId: CliAgentId;
@@ -647,6 +705,7 @@ export function buildCliInvocationPlan(params: {
   outputFile: string;
   combinedPrompt: string;
   customArgs?: string[];
+  dshProvider?: string;
 }): BuiltCliPlan {
   const { agentId, model, promptFile, outputFile, combinedPrompt, customArgs } = params;
   const shortFileDirective =
@@ -703,6 +762,24 @@ export function buildCliInvocationPlan(params: {
         `请完整阅读当前工作目录下的 ${path.basename(promptFile)} 文件，并严格按其中的交易复盘规则直接输出合法 JSON 对象，不要修改任何文件或执行命令。`,
       ];
       return { args, stdinText: null, needsPromptFile: true };
+    }
+    case "deepseek-harness": {
+      const args = ["--profile", "headless"];
+      let patchFile: { path: string; content: string } | undefined;
+      if (model) {
+        const sepIdx = model.indexOf("::");
+        const provider = sepIdx > 0 ? model.slice(0, sepIdx).trim() : (params.dshProvider || "deepseek");
+        const modelId = sepIdx > 0 ? model.slice(sepIdx + 2).trim() : model;
+        const patchPath = path.join(path.dirname(promptFile), "dsh-patch.yml");
+        patchFile = {
+          path: patchPath,
+          content: `- id: agent-default-model\n  config:\n    provider: ${JSON.stringify(provider)}\n    model: ${JSON.stringify(modelId)}\n`,
+        };
+        args.push("--patch", patchPath);
+      }
+      // Launcher flags (--profile / --patch) MUST precede app flags (--json / --approval-policy)
+      args.push("--json", "--approval-policy", "never", "-");
+      return { args, stdinText: combinedPrompt, needsPromptFile: false, patchFile };
     }
     case "kimi": {
       const args = ["--output-format", "text"];
@@ -840,6 +917,10 @@ export async function callLocalCliAgent(req: CliInvocationRequest): Promise<CliI
 
   try {
     const combinedPrompt = buildCliCombinedPrompt(req.system, req.user, req.jsonMode);
+    const dshProvider =
+      req.agentId === "deepseek-harness" && validModel.model
+        ? await detectDshHeadlessProvider()
+        : undefined;
     const plan = buildCliInvocationPlan({
       agentId: req.agentId,
       model: validModel.model,
@@ -847,10 +928,14 @@ export async function callLocalCliAgent(req: CliInvocationRequest): Promise<CliI
       outputFile,
       combinedPrompt,
       customArgs: parsedCustomArgs,
+      dshProvider,
     });
 
     if (plan.needsPromptFile) {
       await writeFile(promptFile, combinedPrompt, "utf8");
+    }
+    if (plan.patchFile) {
+      await writeFile(plan.patchFile.path, plan.patchFile.content, "utf8");
     }
 
     const timeoutMs = req.timeoutMs ?? 240_000;
@@ -883,6 +968,8 @@ export async function callLocalCliAgent(req: CliInvocationRequest): Promise<CliI
         let timedOut = false;
         let aborted = false;
         let lastReportAt = 0;
+        let finalFlushTimer: ReturnType<typeof setTimeout> | null = null;
+        let closed = false;
 
         const timer = setTimeout(() => {
           timedOut = true;
@@ -911,19 +998,32 @@ export async function callLocalCliAgent(req: CliInvocationRequest): Promise<CliI
             lastReportAt = now;
             req.onProgress({ contentChars: stdout.length, reasoningChars: 0 });
           }
+          // dsh --json emits a terminal `{"type":"final",...}` line when the turn finishes;
+          // if a plugin keeps an HTTP socket open briefly, give it 1.5s to exit naturally then clean up.
+          if (req.agentId === "deepseek-harness" && !finalFlushTimer && !closed && /"type"\s*:\s*"final"/.test(stdout)) {
+            finalFlushTimer = setTimeout(() => {
+              if (!closed) {
+                terminateChildProcess(child.pid, () => child.kill("SIGTERM"));
+              }
+            }, 1500);
+          }
         });
         child.stderr.on("data", (chunk: string) => {
           stderr += chunk;
         });
 
         child.on("error", (err) => {
+          closed = true;
           clearTimeout(timer);
+          if (finalFlushTimer) clearTimeout(finalFlushTimer);
           if (req.signal) req.signal.removeEventListener("abort", onAbort);
           reject(err);
         });
 
         child.on("close", (code) => {
+          closed = true;
           clearTimeout(timer);
+          if (finalFlushTimer) clearTimeout(finalFlushTimer);
           if (req.signal) req.signal.removeEventListener("abort", onAbort);
           resolve({ code, stdout, stderr, timedOut, aborted });
         });

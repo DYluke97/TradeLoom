@@ -24,8 +24,37 @@ import { loadOrBuildVault } from "@/lib/vault";
 
 describe("local CLI agent engine, zero-API synthesis collaboration & MCP server", () => {
   it("exposes comprehensive built-in CLI agent plans without passing huge prompts in argv", () => {
-    expect(CLI_AGENT_SPECS.length).toBeGreaterThanOrEqual(16);
+    expect(CLI_AGENT_SPECS.length).toBeGreaterThanOrEqual(17);
     expect(CLI_AGENT_SPECS.some((s) => s.id === "zcode")).toBe(true);
+    expect(CLI_AGENT_SPECS.some((s) => s.id === "deepseek-harness")).toBe(true);
+    const dshPlan = buildCliInvocationPlan({
+      agentId: "deepseek-harness",
+      model: "auto/deepseek-v4.1-flash",
+      promptFile: "/tmp/sandbox/prompt.txt",
+      outputFile: "/tmp/sandbox/output.txt",
+      combinedPrompt: "hello dsh",
+      dshProvider: "magpie",
+    });
+    expect(dshPlan.args).toContain("--profile");
+    expect(dshPlan.args).toContain("headless");
+    expect(dshPlan.args).toContain("--json");
+    expect(dshPlan.args).toContain("--patch");
+    expect(dshPlan.args.indexOf("--patch")).toBeLessThan(dshPlan.args.indexOf("--json"));
+    expect(dshPlan.stdinText).toBe("hello dsh");
+    expect(dshPlan.patchFile?.content).toContain("magpie");
+    expect(dshPlan.patchFile?.content).toContain("auto/deepseek-v4.1-flash");
+
+    const dshNdjson = [
+      '{"type":"session","sessionId":"session-1","cwd":"/tmp"}',
+      '{"type":"text","text":"DSH_"}',
+      '{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":50,"outputTokens":10}}',
+      '{"type":"final","sessionId":"session-1","reason":{"kind":"completed"},"text":"DSH_OK"}',
+    ].join("\n");
+    const parsedDsh = parseNdjsonStreamOutput(dshNdjson);
+    expect(parsedDsh.recognized).toBe(true);
+    expect(parsedDsh.content).toBe("DSH_OK");
+    expect(parsedDsh.usage).toEqual({ promptTokens: 50, completionTokens: 10 });
+    expect(unwrapCliTextOutput(dshNdjson)).toBe("DSH_OK");
     const zcodePlan = buildCliInvocationPlan({
       agentId: "zcode",
       model: "",

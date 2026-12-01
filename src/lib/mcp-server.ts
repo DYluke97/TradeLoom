@@ -29,7 +29,7 @@ import {
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const MCP_SERVER_INFO = {
   name: "tradeloom-mcp",
-  version: "1.2.1",
+  version: "1.2.2",
 };
 
 const MAX_LOCAL_IMPORT_FILES = 200;

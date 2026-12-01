@@ -63,6 +63,7 @@ const CONNECTOR_META: Record<
     fields: [
       { key: "token", label: "备选：滴答网页版 API 口令 / Access Token（已一键登录可留空）", placeholder: "输入 API 口令或 Bearer Token", secret: true },
       { key: "projectId", label: "同步清单筛选（逗号分隔清单名或 ID；留空则同步收集箱 + 全部个人清单）", placeholder: "留空同步全部个人清单，或点下方清单胶囊勾选" },
+      { key: "maxItems", label: "单清单最多同步篇数（默认 300，最高 1000）", placeholder: "300" },
     ],
   },
   notion: {
@@ -1969,6 +1970,55 @@ export default function CloudConnectorsPanel() {
                   </div>
                 )}
 
+                {/* Unified Year-by-Year Historical Sync Selector */}
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-deep)] px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-medium text-[var(--ink-strong)]">
+                      按年份拉取历史复盘（支持多年份逐年累加，自动去重不覆盖）
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--ink-dim)]">
+                      {drafts[c.id]?.syncYear ? `当前筛选：${drafts[c.id]?.syncYear} 年` : "当前：全部年份"}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "全部年份", value: "" },
+                      ...["2026", "2025", "2024", "2023", "2022", "2021"].map((y) => ({
+                        label: `${y} 年`,
+                        value: y,
+                      })),
+                    ].map((opt) => {
+                      const active = (drafts[c.id]?.syncYear ?? "") === opt.value;
+                      return (
+                        <button
+                          key={opt.value || "all"}
+                          type="button"
+                          onClick={() => updateField(c.id, "syncYear", opt.value)}
+                          className={`rounded border px-2.5 py-1 text-[11px] font-medium transition ${
+                            active
+                              ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                              : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={drafts[c.id]?.syncYear ?? ""}
+                      onChange={(e) => updateField(c.id, "syncYear", e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                      placeholder="其他年份 YYYY"
+                      className="w-24 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-dim)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-4 text-[var(--ink-dim)]">
+                    提示：若历史复盘超过单次上限，建议从近到远逐年选择年份并点击右侧「拉取同步并入库」（如先选 2026 → 同步，再选 2025 → 同步），每次都会按内容哈希自动去重累加。
+                  </p>
+                </div>
+
                 {c.lastSync && (
                   <div className="flex items-center justify-between text-[11px] text-[var(--ink-dim)]">
                     <span className="truncate">上次同步：{c.lastSync.message}</span>
@@ -2036,7 +2086,11 @@ export default function CloudConnectorsPanel() {
                     ) : (
                       <RefreshCw className="h-[15px] w-[15px]" />
                     )}
-                    {isSyncing ? "同步中..." : "拉取同步并入库"}
+                    {isSyncing
+                      ? "同步中..."
+                      : drafts[c.id]?.syncYear
+                        ? `拉取 ${drafts[c.id]?.syncYear} 年并入库`
+                        : "拉取同步并入库"}
                   </button>
                 </div>
 

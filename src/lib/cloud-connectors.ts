@@ -93,6 +93,7 @@ export type NotionConnectorConfig = {
   token: string;
   targetId: string; // Database ID or Page ID (optional: blank searches shared pages)
   maxItems?: number;
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   authMode?: ConnectorAuthMode;
   mcpUrl?: string;
   refreshToken?: string;
@@ -113,6 +114,7 @@ export type FeishuConnectorConfig = {
   cliProfile?: string; // optional lark-cli --profile name
   searchQuery?: string; // optional search keyword (<=30 chars) for lark-cli drive +search
   maxItems?: number; // default 20
+  syncYear?: string; // Optional YYYY filter (blank = all years)
 };
 
 export type YuqueRepoSummary = {
@@ -130,6 +132,7 @@ export type YuqueConnectorConfig = {
   includeNotes?: boolean; // Sync Yuque Notes (语雀小记) via GET /notes (default true)
   baseUrl?: string; // default https://www.yuque.com/api/v2 (auto-normalizes team host like https://team.yuque.com)
   maxItems?: number;
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   discoveredRepos?: YuqueRepoSummary[];
 };
 
@@ -142,6 +145,8 @@ export type DidaConnectorConfig = {
   mcpUrl?: string;
   includeCompleted?: boolean;
   skipWelcome?: boolean;
+  maxItems?: number; // default 300 (max 1000)
+  syncYear?: string; // Optional YYYY filter (blank = segmented 5-year history)
   refreshToken?: string;
   expiresAt?: number;
   clientId?: string;
@@ -155,6 +160,7 @@ export type YoudaoConnectorConfig = {
   folderId: string; // Comma-separated folder IDs or names (blank syncs root + top-level folders)
   keyword: string; // Optional keyword for searchNotes
   maxItems?: number; // default 30
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   sseUrl?: string; // default https://open.mail.163.com/api/ynote/mcp/sse
   discoveredFolders?: YoudaoFolderSummary[];
 };
@@ -166,6 +172,7 @@ export type TencentDocsConnectorConfig = {
   keyword?: string; // Optional search keyword
   mcpUrl?: string; // default https://docs.qq.com/openapi/mcp
   maxItems?: number; // default 25
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   discoveredFolders?: YoudaoFolderSummary[];
 };
 
@@ -179,6 +186,7 @@ export type ImaConnectorConfig = {
   keyword?: string; // Optional search keyword
   baseUrl?: string; // default https://ima.qq.com
   maxItems?: number; // default 30
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   discoveredFolders?: YoudaoFolderSummary[];
   discoveredRepos?: YuqueRepoSummary[];
 };
@@ -188,6 +196,7 @@ export type OneNoteConnectorConfig = {
   notebookFilter?: string; // Comma-separated nb:<id> / sec:<id> / notebook or section names (blank = all open notebooks)
   keyword?: string; // Optional title/body keyword filter
   maxItems?: number; // default 30
+  syncYear?: string; // Optional YYYY filter (blank = all years)
   discoveredFolders?: YoudaoFolderSummary[];
 };
 
@@ -196,7 +205,8 @@ export type YinxiangConnectorConfig = {
   notebookFilter?: string; // Comma-separated notebook names or GUIDs (blank syncs all notebooks)
   tagFilter?: string; // Comma-separated tag names (optional)
   keyword?: string; // Optional full-text keyword search
-  maxItems?: number; // default 30 (max 100)
+  maxItems?: number; // default 30 (max 500; API returns max 100 per query)
+  syncYear?: string; // Optional YYYY filter (server-side created:YYYY0101 filter)
   baseUrl?: string; // default https://app.yinxiang.com
   discoveredFolders?: YoudaoFolderSummary[];
   discoveredTags?: string[];
@@ -261,6 +271,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
       fields: {
         targetId: store.notion?.targetId ?? "",
         maxItems: String(store.notion?.maxItems ?? 25),
+        syncYear: store.notion?.syncYear ?? "",
       },
       lastSync: store.lastSync?.notion,
     },
@@ -288,6 +299,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         cliProfile: store.feishu?.cliProfile ?? "",
         searchQuery: store.feishu?.searchQuery ?? "",
         maxItems: String(store.feishu?.maxItems ?? 20),
+        syncYear: store.feishu?.syncYear ?? "",
       },
       lastSync: store.lastSync?.feishu,
     },
@@ -306,6 +318,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         includeNotes: store.yuque?.includeNotes === false ? "false" : "true",
         baseUrl: store.yuque?.baseUrl || "https://www.yuque.com/api/v2",
         maxItems: String(store.yuque?.maxItems ?? 30),
+        syncYear: store.yuque?.syncYear ?? "",
       },
       lastSync: store.lastSync?.yuque,
     },
@@ -323,6 +336,8 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         region: store.dida365?.region ?? "cn",
         includeCompleted: store.dida365?.includeCompleted === false ? "false" : "true",
         skipWelcome: store.dida365?.skipWelcome === false ? "false" : "true",
+        maxItems: String(store.dida365?.maxItems ?? 300),
+        syncYear: store.dida365?.syncYear ?? "",
         baseUrl: store.dida365?.baseUrl || "https://api.dida365.com/open/v1",
       },
       lastSync: store.lastSync?.dida365,
@@ -340,6 +355,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         folderId: store.youdao?.folderId ?? "",
         keyword: store.youdao?.keyword ?? "",
         maxItems: String(store.youdao?.maxItems ?? 30),
+        syncYear: store.youdao?.syncYear ?? "",
         sseUrl: store.youdao?.sseUrl || MCP_ENDPOINTS.youdao,
       },
       lastSync: store.lastSync?.youdao,
@@ -358,6 +374,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         parentId: store.tencent_docs?.parentId ?? "",
         keyword: store.tencent_docs?.keyword ?? "",
         maxItems: String(store.tencent_docs?.maxItems ?? 25),
+        syncYear: store.tencent_docs?.syncYear ?? "",
         mcpUrl: store.tencent_docs?.mcpUrl || MCP_ENDPOINTS.tencent_docs,
       },
       lastSync: store.lastSync?.tencent_docs,
@@ -380,6 +397,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         wikiId: store.ima?.wikiId ?? "",
         keyword: store.ima?.keyword ?? "",
         maxItems: String(store.ima?.maxItems ?? 30),
+        syncYear: store.ima?.syncYear ?? "",
         baseUrl: store.ima?.baseUrl || IMA_DEFAULT_BASE_URL,
       },
       lastSync: store.lastSync?.ima,
@@ -403,6 +421,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         notebookFilter: store.onenote?.notebookFilter ?? "",
         keyword: store.onenote?.keyword ?? "",
         maxItems: String(store.onenote?.maxItems ?? 30),
+        syncYear: store.onenote?.syncYear ?? "",
       },
       lastSync: store.lastSync?.onenote,
     },
@@ -420,6 +439,7 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
         tagFilter: store.yinxiang?.tagFilter ?? "",
         keyword: store.yinxiang?.keyword ?? "",
         maxItems: String(store.yinxiang?.maxItems ?? 30),
+        syncYear: store.yinxiang?.syncYear ?? "",
         baseUrl: store.yinxiang?.baseUrl || YINXIANG_DEFAULT_BASE_URL,
         localSkillTokenDetected: readLocalYinxiangSkillToken() ? "true" : "false",
       },
@@ -428,11 +448,45 @@ export async function getMaskedConnectors(): Promise<MaskedConnectorSummary[]> {
   ];
 }
 
+export function normalizeSyncYear(raw: unknown): string {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s || s.toLowerCase() === "all") return "";
+  return /^20\d{2}$/.test(s) ? s : "";
+}
+
+export function matchesSyncYear(dateStr: string | undefined | null, syncYear: string): boolean {
+  if (!syncYear) return true;
+  if (!dateStr) return false;
+  return dateStr.slice(0, 4) === syncYear;
+}
+
+export function buildDateChunks(
+  startMs: number,
+  endMs: number,
+  chunkDays: number,
+): Array<{ startIso: string; endIso: string }> {
+  if (endMs <= startMs) return [];
+  const stepMs = Math.max(1, chunkDays) * 24 * 60 * 60 * 1000;
+  const chunks: Array<{ startIso: string; endIso: string }> = [];
+  // Iterate newest -> oldest so high-volume histories pull recent slices first within budget
+  let curEnd = endMs;
+  while (curEnd > startMs) {
+    const curStart = Math.max(startMs, curEnd - stepMs);
+    chunks.push({
+      startIso: new Date(curStart).toISOString().replace("Z", "+0000"),
+      endIso: new Date(curEnd).toISOString().replace("Z", "+0000"),
+    });
+    curEnd = curStart;
+  }
+  return chunks;
+}
+
 export async function saveConnectorConfig(
   id: ConnectorId,
   payload: Record<string, string>,
 ): Promise<{ ok: true; connectors: MaskedConnectorSummary[] } | { ok: false; error: string }> {
   const store = await readStore();
+  const syncYear = normalizeSyncYear(payload.syncYear);
 
   if (id === "notion") {
     const incomingToken = (payload.token ?? "").trim();
@@ -443,7 +497,8 @@ export async function saveConnectorConfig(
       token,
       authMode: incomingToken ? "api_token" : store.notion?.authMode ?? "api_token",
       targetId: (payload.targetId ?? "").trim(),
-      maxItems: Math.min(100, Math.max(1, Number(payload.maxItems) || 25)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 25)),
+      syncYear,
     };
   } else if (id === "feishu") {
     const mode: FeishuAuthMode = payload.mode === "lark_cli" ? "lark_cli" : "open_api";
@@ -468,7 +523,8 @@ export async function saveConnectorConfig(
       domain,
       cliProfile: (payload.cliProfile ?? store.feishu?.cliProfile ?? "").trim(),
       searchQuery: (payload.searchQuery ?? store.feishu?.searchQuery ?? "").trim(),
-      maxItems: Math.min(60, Math.max(1, Number(payload.maxItems) || store.feishu?.maxItems || 20)),
+      maxItems: Math.min(300, Math.max(1, Number(payload.maxItems) || store.feishu?.maxItems || 20)),
+      syncYear,
     };
   } else if (id === "yuque") {
     const token = (payload.token ?? "").trim() || store.yuque?.token || "";
@@ -486,7 +542,8 @@ export async function saveConnectorConfig(
       keyword: (payload.keyword ?? "").trim(),
       includeNotes: payload.includeNotes !== "false",
       baseUrl,
-      maxItems: Math.min(100, Math.max(1, Number(payload.maxItems) || 30)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 30)),
+      syncYear,
     };
   } else if (id === "dida365") {
     const incomingToken = (payload.token ?? "").trim();
@@ -507,6 +564,8 @@ export async function saveConnectorConfig(
       projectId: (payload.projectId ?? "").trim(),
       includeCompleted: payload.includeCompleted !== "false",
       skipWelcome: payload.skipWelcome !== "false",
+      maxItems: Math.min(1000, Math.max(1, Number(payload.maxItems) || store.dida365?.maxItems || 300)),
+      syncYear,
       baseUrl,
     };
   } else if (id === "youdao") {
@@ -524,7 +583,8 @@ export async function saveConnectorConfig(
       apiKey,
       folderId: (payload.folderId ?? "").trim(),
       keyword: (payload.keyword ?? "").trim(),
-      maxItems: Math.min(100, Math.max(1, Number(payload.maxItems) || 30)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 30)),
+      syncYear,
       sseUrl,
     };
   } else if (id === "tencent_docs") {
@@ -545,7 +605,8 @@ export async function saveConnectorConfig(
       scope,
       parentId: (payload.parentId ?? "").trim(),
       keyword: (payload.keyword ?? "").trim(),
-      maxItems: Math.min(80, Math.max(1, Number(payload.maxItems) || 25)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 25)),
+      syncYear,
       mcpUrl,
     };
   } else if (id === "ima") {
@@ -568,7 +629,8 @@ export async function saveConnectorConfig(
       folderId: (payload.folderId ?? "").trim(),
       wikiId: (payload.wikiId ?? "").trim(),
       keyword: (payload.keyword ?? "").trim(),
-      maxItems: Math.min(80, Math.max(1, Number(payload.maxItems) || 30)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 30)),
+      syncYear,
       baseUrl,
     };
   } else if (id === "onenote") {
@@ -583,7 +645,8 @@ export async function saveConnectorConfig(
       enabled: true,
       notebookFilter: (payload.notebookFilter ?? "").trim(),
       keyword: (payload.keyword ?? "").trim(),
-      maxItems: Math.min(80, Math.max(1, Number(payload.maxItems) || 30)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 30)),
+      syncYear,
     };
   } else if (id === "yinxiang") {
     const incomingToken = normalizeYinxiangToken(payload.token);
@@ -604,7 +667,8 @@ export async function saveConnectorConfig(
       notebookFilter: (payload.notebookFilter ?? "").trim(),
       tagFilter: (payload.tagFilter ?? "").trim(),
       keyword: (payload.keyword ?? "").trim(),
-      maxItems: Math.min(100, Math.max(1, Number(payload.maxItems) || 30)),
+      maxItems: Math.min(500, Math.max(1, Number(payload.maxItems) || 30)),
+      syncYear,
       baseUrl,
     };
   }
@@ -990,44 +1054,62 @@ async function fetchDidaProjectTasks(
   }
 
   if (cfg.includeCompleted !== false) {
-    const now = new Date();
-    const start = new Date(now.getTime() - 3 * 365 * 24 * 60 * 60 * 1000);
-    const startIso = start.toISOString().replace("Z", "+0000");
-    const endIso = now.toISOString().replace("Z", "+0000");
+    const syncYear = normalizeSyncYear(cfg.syncYear);
+    const limit = Math.min(1000, Math.max(1, cfg.maxItems || 300));
+    const nowMs = Date.now();
+    let rangeStartMs: number;
+    let rangeEndMs: number;
+    let chunkDays: number;
 
-    let gotCompleted = false;
-    if (mcp) {
-      try {
-        const res = await mcp.callTool("list_completed_tasks_by_date", {
-          projectIds: [proj.id],
-          startDate: startIso,
-          endDate: endIso,
-        });
-        const tasks = unwrapArray<DidaTaskRaw>(res.json, ["tasks", "data", "items"]);
-        pushTasks(tasks);
-        gotCompleted = true;
-      } catch {
-        /* fallback to REST */
-      }
+    if (syncYear) {
+      const y = Number(syncYear);
+      rangeStartMs = Date.UTC(y, 0, 1, 0, 0, 0) - 8 * 3600_000;
+      const yearEndMs = Date.UTC(y, 11, 31, 23, 59, 59) - 8 * 3600_000;
+      rangeEndMs = Math.min(nowMs, yearEndMs);
+      chunkDays = 45;
+    } else {
+      rangeStartMs = nowMs - 5 * 365 * 24 * 60 * 60 * 1000;
+      rangeEndMs = nowMs;
+      chunkDays = 90;
     }
-    if (!gotCompleted) {
-      try {
-        const compRes = await fetch(`${restBase}/task/completed`, {
-          method: "POST",
-          headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({
+
+    const chunks = buildDateChunks(rangeStartMs, rangeEndMs, chunkDays);
+    for (const chunk of chunks) {
+      if (collected.length >= limit) break;
+      let gotCompleted = false;
+      if (mcp) {
+        try {
+          const res = await mcp.callTool("list_completed_tasks_by_date", {
             projectIds: [proj.id],
-            startDate: startIso,
-            endDate: endIso,
-          }),
-          signal: AbortSignal.timeout(12000),
-        });
-        if (compRes.ok) {
-          const json = (await compRes.json()) as DidaTaskRaw[] | { tasks?: DidaTaskRaw[] };
-          pushTasks(unwrapArray<DidaTaskRaw>(json, ["tasks", "data", "items"]));
+            startDate: chunk.startIso,
+            endDate: chunk.endIso,
+          });
+          const tasks = unwrapArray<DidaTaskRaw>(res.json, ["tasks", "data", "items"]);
+          pushTasks(tasks);
+          gotCompleted = true;
+        } catch {
+          /* fallback to REST */
         }
-      } catch {
-        /* optional */
+      }
+      if (!gotCompleted) {
+        try {
+          const compRes = await fetch(`${restBase}/task/completed`, {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectIds: [proj.id],
+              startDate: chunk.startIso,
+              endDate: chunk.endIso,
+            }),
+            signal: AbortSignal.timeout(12000),
+          });
+          if (compRes.ok) {
+            const json = (await compRes.json()) as DidaTaskRaw[] | { tasks?: DidaTaskRaw[] };
+            pushTasks(unwrapArray<DidaTaskRaw>(json, ["tasks", "data", "items"]));
+          }
+        } catch {
+          /* optional */
+        }
       }
     }
   }
@@ -1135,7 +1217,8 @@ async function syncNotionViaMcp(cfg: NotionConnectorConfig): Promise<number> {
   const tools = await mcp.listTools();
   const searchTool = tools.find((t) => /search/i.test(t.name))?.name || "notion-search";
   const fetchTool = tools.find((t) => /fetch/i.test(t.name))?.name || "notion-fetch";
-  const limit = cfg.maxItems || 25;
+  const limit = Math.min(500, Math.max(1, cfg.maxItems || 25));
+  const syncYear = normalizeSyncYear(cfg.syncYear);
 
   const targetIds: Array<{ id: string; title?: string; url?: string }> = [];
 
@@ -1183,11 +1266,13 @@ async function syncNotionViaMcp(cfg: NotionConnectorConfig): Promise<number> {
         title = h1 ? h1[1].trim() : `Notion 页面 ${item.id.slice(0, 8)}`;
       }
       const dateMatch = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(`${title}\n${body.slice(0, 400)}`);
+      const eventDate = dateMatch ? dateMatch[1] : undefined;
+      if (syncYear && !matchesSyncYear(eventDate, syncYear)) continue;
       const saved = await importPastedReview(
         {
           title,
           content: body,
-          eventDate: dateMatch ? dateMatch[1] : undefined,
+          eventDate,
           sourcePlatform: "Notion (MCP)",
           sourceUrl,
           folder: "_云端_Notion",
@@ -1839,49 +1924,100 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           "Notion-Version": "2022-06-28",
           "Content-Type": "application/json",
         };
-        const limit = cfg.maxItems || 25;
+        const limit = Math.min(500, Math.max(1, cfg.maxItems || 25));
+  const syncYear = normalizeSyncYear(cfg.syncYear);
         let pages: Array<Record<string, unknown>> = [];
 
         if (cfg.targetId) {
           const strippedTarget = cfg.targetId.replace(/-/g, "").trim();
           const uuidMatch = strippedTarget.match(/([0-9a-fA-F]{32})/);
           const cleanId = uuidMatch ? uuidMatch[1].toLowerCase() : strippedTarget;
-          const dbRes = await fetch(`https://api.notion.com/v1/databases/${cleanId}/query`, {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ page_size: Math.min(limit, 50) }),
-            signal: AbortSignal.timeout(15000),
-          });
-          if (dbRes.ok) {
-            const dbData = (await dbRes.json()) as { results?: Array<Record<string, unknown>> };
-            pages = dbData.results ?? [];
-          } else {
-            const pageRes = await fetch(`https://api.notion.com/v1/pages/${cleanId}`, {
+          let cursor: string | undefined;
+          for (let pageIdx = 0; pageIdx < 10 && pages.length < limit; pageIdx++) {
+            const dbBody: Record<string, unknown> = { page_size: Math.min(100, limit) };
+            if (cursor) dbBody.start_cursor = cursor;
+            const dbRes = await fetch(`https://api.notion.com/v1/databases/${cleanId}/query`, {
+              method: "POST",
               headers,
+              body: JSON.stringify(dbBody),
               signal: AbortSignal.timeout(15000),
             });
-            if (pageRes.ok) {
-              pages = [(await pageRes.json()) as Record<string, unknown>];
-            } else {
-              return {
-                ok: false,
-                error: `无法访问 Notion Database/Page (${cleanId})，请确认已在页面右上角 Connections 中添加该 Integration`,
+            if (dbRes.ok) {
+              const dbData = (await dbRes.json()) as {
+                results?: Array<Record<string, unknown>>;
+                has_more?: boolean;
+                next_cursor?: string | null;
               };
+              const batch = dbData.results ?? [];
+              for (const item of batch) {
+                const d = extractNotionPageDate(item);
+                if (!syncYear || matchesSyncYear(d, syncYear)) {
+                  pages.push(item);
+                  if (pages.length >= limit) break;
+                }
+              }
+              if (!dbData.has_more || !dbData.next_cursor) break;
+              cursor = dbData.next_cursor;
+            } else if (pageIdx === 0) {
+              const pageRes = await fetch(`https://api.notion.com/v1/pages/${cleanId}`, {
+                headers,
+                signal: AbortSignal.timeout(15000),
+              });
+              if (pageRes.ok) {
+                const single = (await pageRes.json()) as Record<string, unknown>;
+                const d = extractNotionPageDate(single);
+                if (!syncYear || matchesSyncYear(d, syncYear)) pages = [single];
+              } else {
+                return {
+                  ok: false,
+                  error: `无法访问 Notion Database/Page (${cleanId})，请确认已在页面右上角 Connections 中添加该 Integration`,
+                };
+              }
+              break;
+            } else {
+              break;
             }
           }
         } else {
-          const searchRes = await fetch("https://api.notion.com/v1/search", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
+          let cursor: string | undefined;
+          for (let pageIdx = 0; pageIdx < 10 && pages.length < limit; pageIdx++) {
+            const searchBody: Record<string, unknown> = {
               filter: { property: "object", value: "page" },
-              page_size: Math.min(limit, 50),
-            }),
-            signal: AbortSignal.timeout(15000),
-          });
-          if (!searchRes.ok) return { ok: false, error: `Notion 搜索页面失败 (HTTP ${searchRes.status})` };
-          const data = (await searchRes.json()) as { results?: Array<Record<string, unknown>> };
-          pages = data.results ?? [];
+              sort: { direction: "descending", timestamp: "last_edited_time" },
+              page_size: 100,
+            };
+            if (cursor) searchBody.start_cursor = cursor;
+            const searchRes = await fetch("https://api.notion.com/v1/search", {
+              method: "POST",
+              headers,
+              body: JSON.stringify(searchBody),
+              signal: AbortSignal.timeout(15000),
+            });
+            if (!searchRes.ok) {
+              if (pageIdx === 0) return { ok: false, error: `Notion 搜索页面失败 (HTTP ${searchRes.status})` };
+              break;
+            }
+            const data = (await searchRes.json()) as {
+              results?: Array<Record<string, unknown>>;
+              has_more?: boolean;
+              next_cursor?: string | null;
+            };
+            const batch = data.results ?? [];
+            let allOlderThanYear = Boolean(syncYear) && batch.length > 0;
+            for (const item of batch) {
+              const edited = typeof item.last_edited_time === "string" ? item.last_edited_time.slice(0, 10) : "";
+              if (syncYear && edited && edited.slice(0, 4) >= syncYear) {
+                allOlderThanYear = false;
+              }
+              const d = extractNotionPageDate(item);
+              if (!syncYear || matchesSyncYear(d, syncYear)) {
+                pages.push(item);
+                if (pages.length >= limit) break;
+              }
+            }
+            if (allOlderThanYear || !data.has_more || !data.next_cursor) break;
+            cursor = data.next_cursor;
+          }
         }
 
         for (const page of pages.slice(0, limit)) {
@@ -1922,7 +2058,9 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           .split(/[\n,;]+/)
           .map((s) => s.trim())
           .filter(Boolean);
-        const limit = Math.min(60, Math.max(1, cfg.maxItems || 20));
+        const limit = Math.min(300, Math.max(1, cfg.maxItems || 20));
+        const syncYear = normalizeSyncYear(cfg.syncYear);
+        const searchBudget = syncYear ? Math.max(limit, 200) : limit;
 
         const targets: Array<{ target: string; title?: string; url?: string; eventDate?: string }> = [];
         if (rawTokens.length > 0) {
@@ -1935,19 +2073,22 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
         } else {
           const searchRes = await searchLarkCliDocs({
             query: cfg.searchQuery ?? "",
-            maxItems: limit,
+            maxItems: searchBudget,
             profile: cfg.cliProfile,
           });
           if (!searchRes.ok) {
             return { ok: false, error: `lark-cli 搜索个人云文档失败：${searchRes.error}` };
           }
-          for (const hit of searchRes.docs.slice(0, limit)) {
+          for (const hit of searchRes.docs) {
+            const eventDate = hit.editTime ? toBeijingDateStr(hit.editTime) : undefined;
+            if (syncYear && eventDate && !matchesSyncYear(eventDate, syncYear)) continue;
             targets.push({
               target: hit.url || hit.token,
               title: hit.title,
               url: hit.url,
-              eventDate: hit.editTime ? toBeijingDateStr(hit.editTime) : undefined,
+              eventDate,
             });
+            if (targets.length >= limit) break;
           }
         }
 
@@ -1956,11 +2097,13 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           if (!fetched.ok || !fetched.markdown) continue;
           const title = fetched.title || item.title || `飞书复盘_${item.target.slice(-8)}`;
           const dateMatch = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(`${title}\n${fetched.markdown.slice(0, 400)}`);
+          const finalDate = item.eventDate || (dateMatch ? dateMatch[1] : undefined);
+          if (syncYear && !matchesSyncYear(finalDate, syncYear)) continue;
           const saved = await importPastedReview(
             {
               title,
               content: fetched.markdown,
-              eventDate: item.eventDate || (dateMatch ? dateMatch[1] : undefined),
+              eventDate: finalDate,
               sourcePlatform: "飞书文档 (lark-cli)",
               sourceUrl: item.url,
               folder: "_云端_飞书",
@@ -2064,7 +2207,8 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       const base = normalizeYuqueBaseUrl(cfg.baseUrl);
       const siteOrigin = base.replace(/\/api\/v2$/i, "");
       const headers = { "X-Auth-Token": cfg.token, "User-Agent": "TradeLoom/1.0" };
-      const limit = Math.min(100, Math.max(1, cfg.maxItems || 30));
+      const limit = Math.min(500, Math.max(1, cfg.maxItems || 30));
+      const syncYear = normalizeSyncYear(cfg.syncYear);
       const keyword = (cfg.keyword ?? "").trim();
       const includeNotes = cfg.includeNotes !== false;
 
@@ -2194,24 +2338,31 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
 
         for (const repo of targetRepos) {
           if (synced >= limit) break;
-          const docsRes = await fetch(
-            `${base}/repos/${repo.namespace}/docs?limit=${Math.min(100, limit)}`,
-            { headers, signal: AbortSignal.timeout(15000) },
-          );
-          if (!docsRes.ok) continue;
-          const docsData = (await docsRes.json()) as {
-            data?: Array<{ id?: number; slug: string; title: string; created_at?: string; updated_at?: string }>;
-          };
-          for (const doc of docsData.data ?? []) {
-            if (synced >= limit) break;
-            await importYuqueDoc(
-              repo.namespace,
-              repo.name,
-              doc.slug,
-              doc.title,
-              toBeijingDateStr(doc.updated_at || doc.created_at),
-              doc.id,
+          for (let offset = 0; offset < 500 && synced < limit; offset += 100) {
+            const docsRes = await fetch(
+              `${base}/repos/${repo.namespace}/docs?offset=${offset}&limit=100`,
+              { headers, signal: AbortSignal.timeout(15000) },
             );
+            if (!docsRes.ok) break;
+            const docsData = (await docsRes.json()) as {
+              data?: Array<{ id?: number; slug: string; title: string; created_at?: string; updated_at?: string }>;
+            };
+            const batch = docsData.data ?? [];
+            if (batch.length === 0) break;
+            for (const doc of batch) {
+              if (synced >= limit) break;
+              const eventDate = toBeijingDateStr(doc.created_at || doc.updated_at) || toBeijingDateStr(doc.updated_at);
+              if (syncYear && !matchesSyncYear(eventDate, syncYear)) continue;
+              await importYuqueDoc(
+                repo.namespace,
+                repo.name,
+                doc.slug,
+                doc.title,
+                eventDate,
+                doc.id,
+              );
+            }
+            if (batch.length < 100) break;
           }
         }
       }
@@ -2219,11 +2370,12 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       // Sync Yuque Notes (语雀小记) via GET /notes (official yuque-mcp-server route)
       if (includeNotes && synced < limit) {
         try {
-          const notesRes = await fetch(`${base}/notes?page=1&limit=${Math.min(30, limit - synced)}`, {
-            headers,
-            signal: AbortSignal.timeout(15000),
-          });
-          if (notesRes.ok) {
+          for (let page = 1; page <= 10 && synced < limit; page++) {
+            const notesRes = await fetch(`${base}/notes?page=${page}&limit=30`, {
+              headers,
+              signal: AbortSignal.timeout(15000),
+            });
+            if (!notesRes.ok) break;
             const notesJson = (await notesRes.json()) as {
               data?: { notes?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
             };
@@ -2232,9 +2384,14 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
               : Array.isArray(notesJson.data?.notes)
                 ? notesJson.data.notes
                 : [];
+            if (noteList.length === 0) break;
             for (const note of noteList) {
               if (synced >= limit) break;
               const noteId = note.id ? Number(note.id) : 0;
+              const eventDate = toBeijingDateStr(
+                String(note.created_at ?? note.published_at ?? note.updated_at ?? ""),
+              );
+              if (syncYear && !matchesSyncYear(eventDate, syncYear)) continue;
               let body = extractYuqueNoteText(note);
               if (!body && noteId) {
                 try {
@@ -2251,9 +2408,6 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
                 }
               }
               if (!body) continue;
-              const eventDate = toBeijingDateStr(
-                String(note.updated_at ?? note.published_at ?? note.created_at ?? ""),
-              );
               const firstLine = body.split(/\r?\n/)[0]?.replace(/^#+\s*/, "").trim().slice(0, 36);
               const title = firstLine || `语雀小记_${eventDate || noteId || synced + 1}`;
               const saved = await importPastedReview(
@@ -2270,6 +2424,7 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
               );
               if (saved.ok) synced++;
             }
+            if (noteList.length < 30) break;
           }
         } catch {
           /* non-fatal if account/plan does not expose /notes */
@@ -2318,9 +2473,11 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       }
 
       const seenGlobal = new Set<string>();
+      const didaLimit = Math.min(1000, Math.max(1, cfg.maxItems || 300));
+      const didaYear = normalizeSyncYear(cfg.syncYear);
       for (const proj of targetProjects) {
         const tasks = await fetchDidaProjectTasks(cfg, proj, mcp);
-        for (const task of tasks.slice(0, 120)) {
+        for (const task of tasks.slice(0, didaLimit)) {
           const title = (task.title ?? "").trim();
           if (skipWelcome && isDidaWelcomeTask(title)) {
             skippedWelcome++;
@@ -2342,6 +2499,7 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
             toBeijingDateStr(task.dueDate) ||
             toBeijingDateStr(task.modifiedTime) ||
             toBeijingDateStr(task.createdTime);
+          if (didaYear && !matchesSyncYear(eventDate, didaYear)) continue;
 
           const saved = await importPastedReview(
             {
@@ -2363,7 +2521,9 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
         return { ok: false, error: "请先填写并保存有道云笔记 API Key（在 mopen.163.com 获取）" };
       }
 
-      const limit = Math.min(100, Math.max(1, cfg.maxItems || 30));
+      const limit = Math.min(500, Math.max(1, cfg.maxItems || 30));
+      const syncYear = normalizeSyncYear(cfg.syncYear);
+      const scanLimit = syncYear ? Math.max(limit, 300) : limit;
       const mcp = new McpSseClient(cfg.sseUrl || MCP_ENDPOINTS.youdao, { "x-api-key": cfg.apiKey });
 
       try {
@@ -2373,14 +2533,14 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
         const candidateNotes: YoudaoEntryRaw[] = [];
         const seenIds = new Set<string>();
         const pushNote = (entry: YoudaoEntryRaw, folderName?: string) => {
-          if (entry.isDir || seenIds.has(entry.id) || candidateNotes.length >= limit) return;
+          if (entry.isDir || seenIds.has(entry.id) || candidateNotes.length >= scanLimit) return;
           seenIds.add(entry.id);
           candidateNotes.push({ ...entry, folderName: folderName || entry.folderName });
         };
 
         const keyword = (cfg.keyword ?? "").trim();
         if (keyword) {
-          for (let startIndex = 0; candidateNotes.length < limit && startIndex < 150; startIndex += 15) {
+          for (let startIndex = 0; candidateNotes.length < scanLimit && startIndex < 300; startIndex += 15) {
             const searchRes = await mcp.callTool(searchTool, { keyword, startIndex });
             const batch = extractYoudaoEntries(searchRes.json);
             if (batch.length === 0) break;
@@ -2464,6 +2624,8 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
         }
 
         for (const note of candidateNotes) {
+          if (synced >= limit) break;
+          if (syncYear && note.eventDate && !matchesSyncYear(note.eventDate, syncYear)) continue;
           try {
             const detailRes = await mcp.callTool(readTool, { [readParamKey]: note.id });
             const body = extractYoudaoNoteContent(detailRes);
@@ -2472,6 +2634,7 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
             const title = cleanYoudaoNoteTitle(note.name) || `有道复盘_${note.id.slice(0, 8)}`;
             const dateMatch = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(`${title}\n${body.slice(0, 400)}`);
             const eventDate = note.eventDate || (dateMatch ? dateMatch[1] : undefined);
+            if (syncYear && !matchesSyncYear(eventDate, syncYear)) continue;
             const tagList = note.folderName ? [note.folderName, "有道云笔记"] : ["有道云笔记"];
 
             const saved = await importPastedReview(
@@ -2500,6 +2663,8 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       if (!cfg?.token) {
         return { ok: false, error: "尚未配置腾讯文档 MCP Token（访问 docs.qq.com/open/auth/mcp.html 免费领取）" };
       }
+      const syncYear = normalizeSyncYear(cfg.syncYear);
+      const limit = Math.min(500, Math.max(1, cfg.maxItems ?? 25));
       try {
         const client = createTencentDocsClient(cfg.token, cfg.mcpUrl);
         const tools = await client.listTools();
@@ -2507,10 +2672,12 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           scope: cfg.scope ?? "all",
           parentId: cfg.parentId,
           keyword: cfg.keyword,
-          maxItems: cfg.maxItems ?? 25,
+          maxItems: syncYear ? Math.max(limit, 200) : limit,
         });
 
         for (const doc of docs) {
+          if (synced >= limit) break;
+          if (syncYear && !matchesSyncYear(doc.eventDate, syncYear)) continue;
           const tags = Array.from(
             new Set([
               "腾讯文档",
@@ -2545,6 +2712,8 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       if (!includeNotes && !includeWiki) {
         return { ok: false, error: "请至少勾选「同步笔记本」或「同步知识库」中的一项" };
       }
+      const syncYear = normalizeSyncYear(cfg.syncYear);
+      const limit = Math.min(500, Math.max(1, cfg.maxItems ?? 30));
       try {
         const { items, warnings } = await fetchImaItems(cfg.clientId, cfg.apiKey, {
           baseUrl: cfg.baseUrl,
@@ -2553,12 +2722,14 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           folderId: cfg.folderId,
           wikiId: cfg.wikiId,
           keyword: cfg.keyword,
-          maxItems: cfg.maxItems ?? 30,
+          maxItems: syncYear ? Math.max(limit, 250) : limit,
           discoveredFolders: cfg.discoveredFolders,
           discoveredRepos: cfg.discoveredRepos,
         });
 
         for (const item of items) {
+          if (synced >= limit) break;
+          if (syncYear && !matchesSyncYear(item.eventDate, syncYear)) continue;
           const saved = await importPastedReview(
             {
               title: item.title,
@@ -2581,11 +2752,13 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
       }
     } else if (id === "onenote") {
       const cfg = store.onenote ?? {};
+      const syncYear = normalizeSyncYear(cfg.syncYear);
+      const limit = Math.min(500, Math.max(1, cfg.maxItems ?? 30));
       try {
         const { pages, hierarchy } = await fetchOneNoteLocalPages({
           notebookFilter: cfg.notebookFilter,
           keyword: cfg.keyword,
-          maxItems: cfg.maxItems ?? 30,
+          maxItems: syncYear ? Math.max(limit, 250) : limit,
         });
 
         store.onenote = {
@@ -2595,6 +2768,8 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
         };
 
         for (const page of pages) {
+          if (synced >= limit) break;
+          if (syncYear && !matchesSyncYear(page.eventDate, syncYear)) continue;
           const sourcePlatform = page.groupPath
             ? `OneNote · ${page.notebookName}/${page.groupPath}/${page.sectionName}`
             : `OneNote · ${page.notebookName}/${page.sectionName}`;
@@ -2628,6 +2803,7 @@ export async function syncConnector(id: ConnectorId, targetVaultId?: string): Pr
           notebookFilter: cfg?.notebookFilter,
           tagFilter: cfg?.tagFilter,
           keyword: cfg?.keyword,
+          syncYear: normalizeSyncYear(cfg?.syncYear),
           maxItems: cfg?.maxItems ?? 30,
           baseUrl: cfg?.baseUrl,
         });

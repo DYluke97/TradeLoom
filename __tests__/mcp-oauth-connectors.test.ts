@@ -14,12 +14,15 @@ import {
 } from "../src/lib/feishu-agent";
 import { describe, expect, it } from "vitest";
 import {
+  buildDateChunks,
   cleanYoudaoNoteTitle,
   extractYoudaoEntries,
   extractYoudaoNoteContent,
   extractYuqueNoteText,
   isDidaWelcomeProject,
   isDidaWelcomeTask,
+  matchesSyncYear,
+  normalizeSyncYear,
   normalizeYuqueBaseUrl,
   parseYoudaoTimestamp,
 } from "../src/lib/cloud-connectors";
@@ -949,5 +952,24 @@ describe("Yinxiang China Official Skill RESTful API connector", () => {
     const errMsg = formatYinxiangError(new YinxiangApiError("Invalid authToken", { code: 8403, httpStatus: 200 }));
     expect(errMsg).toContain("8403");
     expect(errMsg).toContain("skills-oauth");
+  });
+
+  it("supports unified syncYear normalization, segmented date chunks, and year filtering", () => {
+    expect(normalizeSyncYear("")).toBe("");
+    expect(normalizeSyncYear("all")).toBe("");
+    expect(normalizeSyncYear("2025")).toBe("2025");
+    expect(normalizeSyncYear("invalid")).toBe("");
+
+    expect(matchesSyncYear("2025-03-14", "2025")).toBe(true);
+    expect(matchesSyncYear("2024-12-31", "2025")).toBe(false);
+    expect(matchesSyncYear(undefined, "2025")).toBe(false);
+    expect(matchesSyncYear(undefined, "")).toBe(true);
+
+    const startMs = Date.UTC(2025, 0, 1);
+    const endMs = Date.UTC(2025, 11, 31);
+    const chunks = buildDateChunks(startMs, endMs, 45);
+    expect(chunks.length).toBeGreaterThanOrEqual(8);
+    // Ordered newest -> oldest
+    expect(chunks[0].endIso > chunks[chunks.length - 1].startIso).toBe(true);
   });
 });

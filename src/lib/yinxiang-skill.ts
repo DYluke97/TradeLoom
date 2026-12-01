@@ -581,6 +581,7 @@ export async function fetchYinxiangItems(
     notebookFilter?: string;
     tagFilter?: string;
     keyword?: string;
+    syncYear?: string;
     maxItems?: number;
     baseUrl?: string;
     fetchImpl?: typeof fetch;
@@ -593,7 +594,8 @@ export async function fetchYinxiangItems(
   totalMatched: number;
   warnings: string[];
 }> {
-  const maxItems = Math.min(100, Math.max(1, Number(opts?.maxItems) || 30));
+  const maxItems = Math.min(500, Math.max(1, Number(opts?.maxItems) || 30));
+  const syncYear = /^\d{4}$/.test((opts?.syncYear ?? "").trim()) ? (opts?.syncYear ?? "").trim() : "";
   const warnings: string[] = [];
 
   const { notebooks, tags, folders } = await discoverYinxiangWorkspace(token, {
@@ -636,6 +638,10 @@ export async function fetchYinxiangItems(
   const summaries: YinxiangNoteSummary[] = [];
   let totalMatched = 0;
 
+  const effectiveKeyword = syncYear
+    ? [keyword, `created:${syncYear}0101`, `-created:${Number(syncYear) + 1}0101`].filter(Boolean).join(" ")
+    : keyword;
+
   for (const target of resolvedTargets) {
     const body: Record<string, unknown> = {
       resultSpec: {
@@ -645,7 +651,7 @@ export async function fetchYinxiangItems(
         includeResourceContent: false,
       },
     };
-    if (keyword) body.keyword = keyword;
+    if (effectiveKeyword) body.keyword = effectiveKeyword;
     if (tagNames.length > 0) body.tagNames = tagNames;
     if (target.notebookGuid) {
       body.notebookGuid = target.notebookGuid;
@@ -687,7 +693,16 @@ export async function fetchYinxiangItems(
     return tb - ta;
   });
 
-  const selected = summaries.slice(0, maxItems);
+  const yearFiltered = syncYear
+    ? summaries.filter((s) => {
+        const ms = s.createdMs ?? s.updatedMs;
+        if (!ms) return true;
+        const y = new Date(ms + 8 * 3600_000).toISOString().slice(0, 4);
+        return y === syncYear;
+      })
+    : summaries;
+
+  const selected = yearFiltered.slice(0, maxItems);
   const items: YinxiangFetchedNote[] = [];
 
   for (const note of selected) {
